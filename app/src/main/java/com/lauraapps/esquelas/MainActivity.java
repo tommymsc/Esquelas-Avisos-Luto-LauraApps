@@ -25,6 +25,7 @@ public class MainActivity extends Activity {
     private CardView preview;
     private AdsController ads;
     private FrameLayout homeBanner;
+    private LinearLayout screen;
     private TextView privacyButton;
     private TextView sectionTitle, subt;
     private final Model model=new Model();
@@ -129,16 +130,17 @@ public class MainActivity extends Activity {
         if(ads!=null)ads.detachBanner();
         homeBanner=null;privacyButton=null;
         atHome="Un recuerdo que abraza".equals(heading);
+        screen=vertical();screen.setBackgroundColor(BG);
         ScrollView scroll=new ScrollView(this);scroll.setFillViewport(true);scroll.setBackgroundColor(BG);
         if(Build.VERSION.SDK_INT>=35){
             scroll.setClipToPadding(false);
-            scroll.setOnApplyWindowInsetsListener((view,insets)->{
+            screen.setOnApplyWindowInsetsListener((view,insets)->{
                 android.graphics.Insets bars=insets.getInsets(WindowInsets.Type.systemBars()|WindowInsets.Type.displayCutout());
                 scroll.setPadding(0,bars.top,0,bars.bottom);
                 return insets;
             });
         }
-        root=vertical();scroll.addView(root);setContentView(scroll);
+        root=vertical();scroll.addView(root);screen.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));setContentView(screen);
         LinearLayout bar=horizontal();bar.setPadding(dp(20),dp(19),dp(20),dp(10));root.addView(bar);
         LinearLayout brand=vertical();TextView brandName=text("LAURAAPPS  /  MEMORIAS",11,GOLD,true);brand.addView(brandName);TextView top=text("Esquelas & Luto",23,INK,true);brand.addView(top);bar.addView(brand,new LinearLayout.LayoutParams(0,-2,1));TextView heart=text("✦",25,GOLD,true);bar.addView(heart);
         content=vertical();content.setPadding(dp(18),dp(8),dp(18),dp(30));root.addView(content);
@@ -276,8 +278,8 @@ public class MainActivity extends Activity {
         homeBanner=new FrameLayout(this);
         homeBanner.setVisibility(View.GONE);
         LinearLayout.LayoutParams adMargin=match(-2);
-        adMargin.setMargins(0,dp(12),0,dp(12));
-        content.addView(homeBanner,adMargin);
+        adMargin.setMargins(0,dp(8),0,dp(4));
+        screen.addView(homeBanner,adMargin);
         if(ads!=null)ads.attachBanner(homeBanner);
         TextView heading=text("Colección · "+category,19,INK,true);content.addView(heading);space(content,4);content.addView(text("Elige un diseño y hazlo tuyo",12,MUTED,false));space(content,12);
         for(int i=0;i<designs.size();i++){
@@ -557,6 +559,8 @@ public class MainActivity extends Activity {
         photoUri=parseSafePhotoUri(prefs.getString("photo",null));
         if(photoUri==null)prefs.edit().remove("photo").apply();
     }
+    @Override protected void onResume(){super.onResume();if(ads!=null)ads.resume();}
+    @Override protected void onPause(){if(ads!=null)ads.pause();super.onPause();}
     @Override protected void onDestroy(){
         photoGeneration++;
         photoWorker.shutdown();exportWorker.shutdown();

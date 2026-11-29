@@ -6,8 +6,8 @@ android {
         applicationId 'com.lauraapps.esquelas'
         minSdk 29
         targetSdk 36
-        versionCode 15
-        versionName '2.0.4'
+        versionCode 16
+        versionName '2.0.5'
     }
     buildFeatures { buildConfig true }
     def realAppId = (project.findProperty('ADMOB_APP_ID') ?: '').toString()

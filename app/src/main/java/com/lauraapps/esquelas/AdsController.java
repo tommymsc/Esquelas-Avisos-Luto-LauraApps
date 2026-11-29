@@ -36,6 +36,9 @@ final class AdsController {
     private InterstitialAd interstitial;
     private final AtomicBoolean initializing = new AtomicBoolean(false);
     private boolean ready = false, destroyed = false, interstitialLoading = false;
+    private boolean foreground = true, bannerLoaded = false;
+    private int bannerWidthDp = 0;
+    private long interstitialLoadedAt = 0L;
     private final long startedAt = SystemClock.elapsedRealtime();
     private long lastInterstitialAt = 0L;
     private int completedExports = 0;
@@ -86,7 +89,7 @@ final class AdsController {
                 ready = false;
                 destroyBanner();
                 interstitial = null;
-            } else initializeIfAllowed();
+            } else { if (initializing.get()) { ready = true; createBannerIfAppropriate(); } else initializeIfAllowed(); }
             privacyUiChanged.run();
         });
     }
@@ -100,7 +103,7 @@ final class AdsController {
                     if (destroyed) return;
                     ready = true;
                     createBannerIfAppropriate();
-                    loadInterstitial();
+                    if (completedExports > 0) loadInterstitial();
                 }));
             } catch (RuntimeException ignored) {
                 initializing.set(false); // App still works completely without ads.
@@ -109,34 +112,59 @@ final class AdsController {
     }
 
     void attachBanner(FrameLayout container) {
-        if (bannerContainer != container) destroyBanner();
+        if (bannerContainer != container) detachBanner();
         bannerContainer = container;
-        if (container != null) container.setVisibility(View.GONE);
-        createBannerIfAppropriate();
+        if (container == null) return;
+        container.setVisibility(View.VISIBLE);
+        container.post(() -> {
+            if (bannerContainer == container) createBannerIfAppropriate();
+        });
     }
 
     private void createBannerIfAppropriate() {
-        if (!ready || destroyed || bannerContainer == null || banner != null ||
-            !consent.canRequestAds() || BuildConfig.BANNER_AD_UNIT.isEmpty()) return;
+        if (!ready || destroyed || !foreground || bannerContainer == null ||
+            consent == null || !consent.canRequestAds() || BuildConfig.BANNER_AD_UNIT.isEmpty()) return;
+        FrameLayout target = bannerContainer;
+        int widthDp = (int)(target.getWidth() / activity.getResources().getDisplayMetrics().density);
+        if (widthDp <= 0) {
+            target.addOnLayoutChangeListener(new View.OnLayoutChangeListener() {
+                @Override public void onLayoutChange(View v,int l,int t,int r,int b,int ol,int ot,int or,int ob) {
+                    if (r <= l) return;
+                    v.removeOnLayoutChangeListener(this);
+                    if (bannerContainer == target) createBannerIfAppropriate();
+                }
+            });
+            return;
+        }
+        if (banner != null && bannerWidthDp != widthDp) destroyBanner();
+        if (banner != null) {
+            if (banner.getParent() instanceof ViewGroup && banner.getParent() != target)
+                ((ViewGroup)banner.getParent()).removeView(banner);
+            if (banner.getParent() == null) target.addView(banner, bannerParams());
+            banner.resume();
+            target.setVisibility(View.VISIBLE);
+            return;
+        }
         try {
             AdView ad = new AdView(activity);
             ad.setAdUnitId(BuildConfig.BANNER_AD_UNIT);
-            int widthDp = Math.max(260,
-                (int)(activity.getResources().getDisplayMetrics().widthPixels /
-                    activity.getResources().getDisplayMetrics().density) - 24);
-            ad.setAdSize(AdSize.getLargeAnchoredAdaptiveBannerAdSize(
-                activity, widthDp));
+            ad.setAdSize(AdSize.getCurrentOrientationAnchoredAdaptiveBannerAdSize(activity, widthDp));
             banner = ad;
-            bannerContainer.addView(ad, new FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+            bannerWidthDp = widthDp;
+            target.addView(ad, bannerParams());
             ad.setAdListener(new AdListener() {
                 @Override public void onAdLoaded() {
-                    if (!destroyed && banner == ad && bannerContainer != null)
-                        bannerContainer.setVisibility(View.VISIBLE);
+                    if (destroyed || banner != ad) return;
+                    bannerLoaded = true;
+                    android.util.Log.d("EsquelasAds", "Banner loaded");
+                }
+                @Override public void onAdImpression() {
+                    android.util.Log.d("EsquelasAds", "Banner impression");
                 }
                 @Override public void onAdFailedToLoad(LoadAdError error) {
-                    if (!destroyed && bannerContainer != null)
-                        bannerContainer.setVisibility(View.GONE);
+                    if (destroyed || banner != ad) return;
+                    android.util.Log.w("EsquelasAds", "Banner load failed: " + error.getCode());
+                    // Let AdMob's configured automatic refresh handle subsequent requests.
                 }
             });
             ad.loadAd(new AdRequest.Builder().build());
@@ -145,22 +173,42 @@ final class AdsController {
         }
     }
 
+    private FrameLayout.LayoutParams bannerParams() {
+        return new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT, android.view.Gravity.CENTER);
+    }
+
     void detachBanner() {
         bannerContainer = null;
-        destroyBanner();
+        if (banner == null) return;
+        banner.pause();
+        if (banner.getParent() instanceof ViewGroup)
+            ((ViewGroup)banner.getParent()).removeView(banner);
+    }
+
+    void pause() {
+        foreground = false;
+        if (banner != null) banner.pause();
+    }
+
+    void resume() {
+        foreground = true;
+        createBannerIfAppropriate();
     }
 
     private void destroyBanner() {
         if (banner == null) return;
         AdView old = banner;
         banner = null;
+        bannerLoaded = false;
+        bannerWidthDp = 0;
         if (old.getParent() instanceof ViewGroup)
             ((ViewGroup)old.getParent()).removeView(old);
         old.destroy();
     }
 
     private void loadInterstitial() {
-        if (!ready || destroyed || !consent.canRequestAds() ||
+        if (!ready || destroyed || !foreground || !consent.canRequestAds() ||
             BuildConfig.INTERSTITIAL_AD_UNIT.isEmpty() ||
             interstitialLoading || interstitial != null) return;
         interstitialLoading = true;
@@ -168,7 +216,7 @@ final class AdsController {
             new AdRequest.Builder().build(), new InterstitialAdLoadCallback() {
                 @Override public void onAdLoaded(InterstitialAd loaded) {
                     interstitialLoading = false;
-                    if (!destroyed) interstitial = loaded;
+                    if (!destroyed && consent.canRequestAds()) { interstitial = loaded; interstitialLoadedAt = SystemClock.elapsedRealtime(); }
                 }
                 @Override public void onAdFailedToLoad(LoadAdError error) {
                     interstitialLoading = false;
@@ -180,15 +228,18 @@ final class AdsController {
     /** Count a successful save or share, never a failed export or a mere button tap. */
     void completedImageExport() {
         completedExports = Math.min(1, completedExports + 1);
+        if (interstitial != null && SystemClock.elapsedRealtime()-interstitialLoadedAt >= 3_300_000L) interstitial = null;
+        loadInterstitial();
     }
 
     /** Called only when returning home, not while editing or sharing. */
     void onHomeAfterExport() {
         long now = SystemClock.elapsedRealtime();
-        if (!ready || destroyed || consent == null || !consent.canRequestAds() ||
+        if (!ready || destroyed || !foreground || consent == null || !consent.canRequestAds() ||
             completedExports < 1 || interstitial == null ||
             now-startedAt < FIRST_AD_GRACE_MS ||
             (lastInterstitialAt != 0 && now-lastInterstitialAt < INTERSTITIAL_COOLDOWN_MS)) return;
+        if (now-interstitialLoadedAt >= 3_300_000L) { interstitial = null; loadInterstitial(); return; }
         InterstitialAd ad = interstitial;
         interstitial = null;
         completedExports = 0;
@@ -198,11 +249,11 @@ final class AdsController {
                 android.util.Log.d("EsquelasAds", "Interstitial displayed at completed-design transition");
             }
             @Override public void onAdDismissedFullScreenContent() {
-                if (!destroyed) loadInterstitial();
+                // Load again only after another successful export.
             }
             @Override public void onAdFailedToShowFullScreenContent(AdError error) {
                 android.util.Log.w("EsquelasAds", "Interstitial failed to show: " + error.getCode());
-                if (!destroyed) loadInterstitial();
+                // No immediate retry after a failed show.
             }
         });
         try { ad.show(activity); } catch (RuntimeException error) {

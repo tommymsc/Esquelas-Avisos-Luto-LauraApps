@@ -56,14 +56,14 @@ jobs:
       - name: Publicar APK descargable
         uses: actions/upload-artifact@v4
         with:
-          name: Esquelas-Avisos-Luto-v1-9-1-debug-APK
+          name: Esquelas-Avisos-Luto-v2-0-5-debug-APK
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 30
       - name: Validar versión y configuración R8
         run: |
-          grep -q 'versionCode 15' app/build.gradle
-          grep -q "versionName '2.0.4'" app/build.gradle
+          grep -q 'versionCode 16' app/build.gradle
+          grep -q "versionName '2.0.5'" app/build.gradle
           grep -q 'minSdk 29' app/build.gradle
           grep -q 'targetSdk 36' app/build.gradle
           grep -q 'minifyEnabled true' app/build.gradle
@@ -81,7 +81,7 @@ jobs:
       - name: Publicar APK QA optimizado (NO subir a Play)
         uses: actions/upload-artifact@v4
         with:
-          name: Esquelas-1.9.1-R8-QA-APK-NO-PLAY
+          name: Esquelas-2.0.5-R8-QA-APK-NO-PLAY
           path: app/build/outputs/apk/r8Qa/*.apk
           if-no-files-found: error
       - name: Compilar AAB optimizado sin firma para firma local original
@@ -98,13 +98,13 @@ jobs:
       - name: Publicar AAB SIN firma (solo para firma fuera de GitHub)
         uses: actions/upload-artifact@v4
         with:
-          name: Esquelas-2.0.4-CODIGO15-AAB-SIN-FIRMA
+          name: Esquelas-2.0.5-CODIGO16-AAB-SIN-FIRMA
           path: app/build/outputs/bundle/release/app-release.aab
           if-no-files-found: error
       - name: Publicar mapping release R8
         uses: actions/upload-artifact@v4
         with:
-          name: Esquelas-2.0.4-CODIGO15-R8-MAPPING
+          name: Esquelas-2.0.5-CODIGO16-R8-MAPPING
           path: app/build/outputs/mapping/release/mapping.txt
           if-no-files-found: error
       - name: Preparar secretos de firma y AdMob para producción
@@ -139,14 +139,14 @@ jobs:
         if: steps.signing.outputs.release_ready == 'true'
         uses: actions/upload-artifact@v4
         with:
-          name: Esquelas-v1.9.1-CODIGO10-AAB-FIRMADO
+          name: Esquelas-2.0.5-CODIGO16-AAB-FIRMADO
           path: app/build/outputs/bundle/release/*.aab
           if-no-files-found: error
       - name: Publicar mapping para desofuscación
         if: steps.signing.outputs.release_ready == 'true'
         uses: actions/upload-artifact@v4
         with:
-          name: Esquelas-v1.9.1-CODIGO10-R8-MAPPING
+          name: Esquelas-2.0.5-CODIGO16-R8-MAPPING
           path: app/build/outputs/mapping/release/mapping.txt
           if-no-files-found: error
       - name: Publicar reportes de lint

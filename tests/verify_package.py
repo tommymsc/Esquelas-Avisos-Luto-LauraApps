@@ -10,7 +10,7 @@ assert 'android.permission.INTERNET' in manifest
 assert 'com.google.android.gms.ads.APPLICATION_ID' in manifest
 assert 'android:allowBackup="false"' in manifest
 assert 'targetSdk 36' in gradle and 'compileSdk 36' in gradle
-assert "versionName '2.0.4'" in gradle and 'versionCode 15' in gradle
+assert "versionName '2.0.5'" in gradle and 'versionCode 16' in gradle
 assert 'minifyEnabled true' in gradle and 'shrinkResources true' in gradle
 assert 'proguard-android-optimize.txt' in gradle and (root/'app/proguard-rules.pro').is_file()
 assert 'gradle-version: \'8.11.1\'' in ci
@@ -32,7 +32,7 @@ ads=(root/'app/src/main/java/com/lauraapps/esquelas/AdsController.java').read_te
 assert 'com.google.android.gms:play-services-ads:25.5.0' in gradle
 assert 'com.google.android.ump:user-messaging-platform:4.0.0' in gradle
 assert 'ca-app-pub-3940256099942544/9214589741' in gradle
-assert 'getLargeAnchoredAdaptiveBannerAdSize' in ads
+assert 'getCurrentOrientationAnchoredAdaptiveBannerAdSize' in ads
 assert 'canRequestAds()' in ads
 assert 'INTERSTITIAL_COOLDOWN_MS' in ads and 'completedExports < 1' in ads
 assert 'renderReadyStatus(ca,w,h,d);\n            return;' in java
@@ -43,4 +43,7 @@ assert 'ads.attachBanner(homeBanner)' in java
 assert 'ads.destroy()' in java
 assert java.count('ads.completedImageExport()') == 2
 assert 'onAdShowedFullScreenContent()' in ads
+assert 'screen.addView(homeBanner,adMargin)' in java
+assert 'onAdImpression()' in ads and 'banner.pause()' in ads
+assert 'ads.resume()' in java and 'ads.pause()' in java
 print('PASS checks including R8 and release version: privacy, AdMob test IDs, UMP, UX, export, Android 16, assets')
