@@ -6,8 +6,8 @@ android {
         applicationId 'com.lauraapps.esquelas'
         minSdk 29
         targetSdk 36
-        versionCode 16
-        versionName '2.0.5'
+        versionCode 17
+        versionName '2.0.6'
     }
     buildFeatures { buildConfig true }
     def realAppId = (project.findProperty('ADMOB_APP_ID') ?: '').toString()
@@ -33,6 +33,7 @@ android {
     }
     buildTypes {
         debug {
+            buildConfigField 'String', 'APP_OPEN_AD_UNIT', '"ca-app-pub-3940256099942544/9257395921"'
             buildConfigField 'String', 'BANNER_AD_UNIT', '"ca-app-pub-3940256099942544/9214589741"'
             buildConfigField 'String', 'INTERSTITIAL_AD_UNIT', '"ca-app-pub-3940256099942544/1033173712"'
         }
@@ -45,10 +46,12 @@ android {
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
             signingConfig signingConfigs.debug
             manifestPlaceholders = [ADMOB_APP_ID: 'ca-app-pub-3940256099942544~3347511713']
+            buildConfigField 'String', 'APP_OPEN_AD_UNIT', '"ca-app-pub-3940256099942544/9257395921"'
             buildConfigField 'String', 'BANNER_AD_UNIT', '"ca-app-pub-3940256099942544/9214589741"'
             buildConfigField 'String', 'INTERSTITIAL_AD_UNIT', '"ca-app-pub-3940256099942544/1033173712"'
         }
         release {
+            buildConfigField 'String', 'APP_OPEN_AD_UNIT', '"ca-app-pub-2506564165861733/1519177677"'
             if (signingConfigs.findByName('upload') != null) signingConfig signingConfigs.upload
             minifyEnabled true
             shrinkResources true

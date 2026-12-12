@@ -65,9 +65,9 @@ public class MainActivity extends Activity {
         Design(String title,String category,int base,int second,int accent,int ink,int motif,int layout) { this.title=title;this.category=category;this.base=base;this.second=second;this.accent=accent;this.ink=ink;this.motif=motif;this.layout=layout; }
     }
     static int c(String code){return Color.parseColor(code);}
-    @Override public void onCreate(Bundle b) {super.onCreate(b); getWindow().setStatusBarColor(c("#161923")); getWindow().setNavigationBarColor(c("#F8F7F5")); getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR|View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR); prefs=getSharedPreferences("design_drafts",MODE_PRIVATE); seed(); load(); loadCollections(); home(); loadDraftPhotoAsync();
+    @Override public void onCreate(Bundle b) {super.onCreate(b); getWindow().setStatusBarColor(c("#161923")); getWindow().setNavigationBarColor(c("#F8F7F5")); getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR|View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR); prefs=getSharedPreferences("design_drafts",MODE_PRIVATE); seed(); load(); loadCollections();
         ads=new AdsController(this,()->runOnUiThread(this::updatePrivacyButton));
-        if(homeBanner!=null)ads.attachBanner(homeBanner);
+        if(b==null){LinearLayout splash=vertical();splash.setGravity(android.view.Gravity.CENTER);splash.setBackgroundColor(BG);splash.addView(text("✦",46,GOLD,true));splash.addView(text("Esquelas & Luto",25,INK,true));splash.addView(text("Preparando tus diseños…",15,MUTED,false));android.widget.ProgressBar progress=new android.widget.ProgressBar(this);splash.addView(progress,new LinearLayout.LayoutParams(dp(44),dp(44)));setContentView(splash);atHome=true;ads.beginOpening(()->{home();loadDraftPhotoAsync();});}else{home();loadDraftPhotoAsync();}
         ads.start();
         if(Build.VERSION.SDK_INT>=33){
             getOnBackInvokedDispatcher().registerOnBackInvokedCallback(android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT,()->{
@@ -136,7 +136,7 @@ public class MainActivity extends Activity {
             scroll.setClipToPadding(false);
             screen.setOnApplyWindowInsetsListener((view,insets)->{
                 android.graphics.Insets bars=insets.getInsets(WindowInsets.Type.systemBars()|WindowInsets.Type.displayCutout());
-                scroll.setPadding(0,bars.top,0,bars.bottom);
+                scroll.setPadding(0,bars.top,0,0);screen.setPadding(bars.left,0,bars.right,bars.bottom);
                 return insets;
             });
         }
@@ -150,6 +150,12 @@ public class MainActivity extends Activity {
         space(content,10);
         View accentLine=new View(this);accentLine.setBackground(shape(GOLD,3));content.addView(accentLine,new LinearLayout.LayoutParams(dp(42),dp(3)));
         space(content,17);
+        // Anchored banner outside interactive scrolling content.
+        homeBanner=new FrameLayout(this);
+        homeBanner.setVisibility(View.GONE);
+        LinearLayout.LayoutParams adMargin=match(-2);adMargin.setMargins(0,dp(12),0,dp(8));
+        screen.addView(homeBanner,adMargin);
+        if(ads!=null)ads.attachBanner(homeBanner);
     }
     private static final String[][] STATUS_PRESETS = new String[][]{
         {"Lazo eterno", "Hoy mi corazón está de luto", "Tu recuerdo vivirá siempre en mí."},
@@ -274,13 +280,7 @@ public class MainActivity extends Activity {
         LinearLayout tabs=horizontal();tabs.setPadding(0,0,0,dp(9));tabsScroll.addView(tabs);
         for(String cat:categories){TextView chip=text(cat,12,cat.equals(category)?Color.WHITE:INK,true);chip.setGravity(Gravity.CENTER);chip.setPadding(dp(14),dp(12),dp(14),dp(12));chip.setBackground(shape(cat.equals(category)?INK:c("#EEEAE5"),13));LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-2,dp(42));lp.setMargins(dp(2),0,dp(5),0);tabs.addView(chip,lp);chip.setOnClickListener(v->{category=cat;home();});}
         LinearLayout hero=vertical();hero.setPadding(dp(18),dp(14),dp(18),dp(14));hero.setBackground(shape(c("#23252C"),20));content.addView(hero,match(-2));TextView h=text("✦  Tu homenaje, a tu manera",18,Color.WHITE,true);hero.addView(h);space(hero,7);TextView s=text("Lazos que quieres compartir, retratos que abrazan y estados preparados para WhatsApp.",13,c("#E3DCD1"),false);hero.addView(s);space(content,18);
-        // Ads appear only on the library screen, never inside the editor, preview or share flow.
-        homeBanner=new FrameLayout(this);
-        homeBanner.setVisibility(View.GONE);
-        LinearLayout.LayoutParams adMargin=match(-2);
-        adMargin.setMargins(0,dp(8),0,dp(4));
-        screen.addView(homeBanner,adMargin);
-        if(ads!=null)ads.attachBanner(homeBanner);
+
         TextView heading=text("Colección · "+category,19,INK,true);content.addView(heading);space(content,4);content.addView(text("Elige un diseño y hazlo tuyo",12,MUTED,false));space(content,12);
         for(int i=0;i<designs.size();i++){
             Design d=designs.get(i);if(!d.category.equals(category))continue; final int ix=i;
@@ -531,6 +531,7 @@ public class MainActivity extends Activity {
                 }else {
                     if(ads!=null)ads.completedImageExport();
                     toast("Imagen guardada en tu galería ♥");
+                    if(ads!=null)ads.onHomeAfterExport();
                 }
             });
         });
