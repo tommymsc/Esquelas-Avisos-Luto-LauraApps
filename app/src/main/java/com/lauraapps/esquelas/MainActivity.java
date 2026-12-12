@@ -65,9 +65,9 @@ public class MainActivity extends Activity {
         Design(String title,String category,int base,int second,int accent,int ink,int motif,int layout) { this.title=title;this.category=category;this.base=base;this.second=second;this.accent=accent;this.ink=ink;this.motif=motif;this.layout=layout; }
     }
     static int c(String code){return Color.parseColor(code);}
-    @Override public void onCreate(Bundle b) {super.onCreate(b); getWindow().setStatusBarColor(c("#161923")); getWindow().setNavigationBarColor(c("#F8F7F5")); getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR|View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR); prefs=getSharedPreferences("design_drafts",MODE_PRIVATE); seed(); load(); loadCollections();
+    @Override public void onCreate(Bundle b) {super.onCreate(b); androidx.core.view.WindowCompat.setDecorFitsSystemWindows(getWindow(),false); androidx.core.view.WindowInsetsControllerCompat bars=androidx.core.view.WindowCompat.getInsetsController(getWindow(),getWindow().getDecorView()); bars.setAppearanceLightStatusBars(true); bars.setAppearanceLightNavigationBars(true); prefs=getSharedPreferences("design_drafts",MODE_PRIVATE); seed(); load(); loadCollections();
         ads=new AdsController(this,()->runOnUiThread(this::updatePrivacyButton));
-        if(b==null){LinearLayout splash=vertical();splash.setGravity(android.view.Gravity.CENTER);splash.setBackgroundColor(BG);splash.addView(text("✦",46,GOLD,true));splash.addView(text("Esquelas & Luto",25,INK,true));splash.addView(text("Preparando tus diseños…",15,MUTED,false));android.widget.ProgressBar progress=new android.widget.ProgressBar(this);splash.addView(progress,new LinearLayout.LayoutParams(dp(44),dp(44)));setContentView(splash);atHome=true;ads.beginOpening(()->{home();loadDraftPhotoAsync();});}else{home();loadDraftPhotoAsync();}
+        if(b==null){LinearLayout splash=vertical();splash.setGravity(android.view.Gravity.CENTER);splash.setBackgroundColor(BG);splash.addView(text("✦",46,GOLD,true));splash.addView(text("Esquelas & Luto",25,INK,true));splash.addView(text("Preparando tus diseños…",15,MUTED,false));android.widget.ProgressBar progress=new android.widget.ProgressBar(this);splash.addView(progress,new LinearLayout.LayoutParams(dp(44),dp(44)));setInsetContent(splash);atHome=true;ads.beginOpening(()->{home();loadDraftPhotoAsync();});}else{home();loadDraftPhotoAsync();}
         ads.start();
         if(Build.VERSION.SDK_INT>=33){
             getOnBackInvokedDispatcher().registerOnBackInvokedCallback(android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT,()->{
@@ -126,21 +126,23 @@ public class MainActivity extends Activity {
         if(privacyButton!=null)privacyButton.setVisibility(
             ads!=null&&ads.privacyOptionsRequired()?View.VISIBLE:View.GONE);
     }
+    private void setInsetContent(View view){
+        androidx.core.view.ViewCompat.setOnApplyWindowInsetsListener(view,(v,insets)->{
+            androidx.core.graphics.Insets safe=insets.getInsets(androidx.core.view.WindowInsetsCompat.Type.systemBars()|androidx.core.view.WindowInsetsCompat.Type.displayCutout()|androidx.core.view.WindowInsetsCompat.Type.ime());
+            v.setPadding(safe.left,safe.top,safe.right,safe.bottom);
+            return androidx.core.view.WindowInsetsCompat.CONSUMED;
+        });
+        setContentView(view);
+        androidx.core.view.ViewCompat.requestApplyInsets(view);
+    }
     private void setup(String heading,String caption){
         if(ads!=null)ads.detachBanner();
         homeBanner=null;privacyButton=null;
         atHome="Un recuerdo que abraza".equals(heading);
         screen=vertical();screen.setBackgroundColor(BG);
         ScrollView scroll=new ScrollView(this);scroll.setFillViewport(true);scroll.setBackgroundColor(BG);
-        if(Build.VERSION.SDK_INT>=35){
-            scroll.setClipToPadding(false);
-            screen.setOnApplyWindowInsetsListener((view,insets)->{
-                android.graphics.Insets bars=insets.getInsets(WindowInsets.Type.systemBars()|WindowInsets.Type.displayCutout());
-                scroll.setPadding(0,bars.top,0,0);screen.setPadding(bars.left,0,bars.right,bars.bottom);
-                return insets;
-            });
-        }
-        root=vertical();scroll.addView(root);screen.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));setContentView(screen);
+        scroll.setClipToPadding(false);
+        root=vertical();scroll.addView(root);screen.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));setInsetContent(screen);
         LinearLayout bar=horizontal();bar.setPadding(dp(20),dp(19),dp(20),dp(10));root.addView(bar);
         LinearLayout brand=vertical();TextView brandName=text("LAURAAPPS  /  MEMORIAS",11,GOLD,true);brand.addView(brandName);TextView top=text("Esquelas & Luto",23,INK,true);brand.addView(top);bar.addView(brand,new LinearLayout.LayoutParams(0,-2,1));TextView heart=text("✦",25,GOLD,true);bar.addView(heart);
         content=vertical();content.setPadding(dp(18),dp(8),dp(18),dp(30));root.addView(content);
